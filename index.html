@@ -120,7 +120,8 @@
   .report h3{font-size:15px; text-transform:uppercase; letter-spacing:.12em; color:var(--mut); margin:30px 0 14px; font-weight:700}
   canvas#wave{width:100%; height:150px; display:block; margin-top:18px; border-radius:14px; background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0)); border:1px solid var(--line)}
 
-  .metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px}
+  .metrics{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  @media (max-width:640px){ .metrics{grid-template-columns:1fr} }
   .metric{padding:16px; border-radius:16px; background:var(--panel2); border:1px solid var(--line); display:flex; flex-direction:column; gap:6px; animation:rise .5s ease both}
   .m-label{color:var(--mut); font-size:13px}
   .m-value{font-size:20px; font-weight:700; font-variant-numeric:tabular-nums}
