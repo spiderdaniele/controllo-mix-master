@@ -701,15 +701,22 @@ showView(viewFor(location.hash.slice(1)));
     const tips = [];
     const warnings = [];
     const add = (label, value, status, note) => metrics.push({ label, value, status, note });
+    // Un consiglio di correzione non supera 6 dB per volta: il resto va fatto in più passaggi.
+    const amountTxt = (db) => db > 6
+      ? `di circa 6 dB per volta (ripeti l'analisi dopo ogni passaggio, circa ${fmt(Math.round(db), 0)} dB in totale)`
+      : `di circa ${fmt(Math.round(db * 10) / 10)} dB`;
 
     add("Formato", `${fmt(a.nativeRate / 1000, 1)} kHz${a.bitDepth ? ` · ${a.bitDepth} bit${a.format === "float" ? " float" : ""}` : ""}`, "info",
       a.bitDepth ? "Frequenza e profondità lette dall'intestazione" : "Formato compresso: profondità non applicabile");
     add("Canali e durata", `${a.stereo ? "Stereo" : "Mono"} · ${fmtTime(a.duration)}`, "info", "");
 
+    const heavyClip = a.clipPct > HEAVY_CLIP_PCT;
     add("Clipping", a.clipCount ? `${fmt(a.clipCount, 0)} campioni` : "Nessuno",
-      a.clipCount ? "bad" : "ok", a.clipCount ? `${a.clipPct < 0.01 ? fmt(a.clipPct, 4) : fmt(a.clipPct, 2)}% dei campioni` : "Soglia fissa, uguale per tutti i brani");
-    if (a.clipCount) {
-      tips.push("Elimina il clipping: abbassa il bus master di almeno 1 dB e usa un limitatore di sicurezza prima dell'esportazione.");
+      a.clipCount ? (heavyClip ? "bad" : "warn") : "ok", a.clipCount ? `${a.clipPct < 0.01 ? fmt(a.clipPct, 4) : fmt(a.clipPct, 2)}% dei campioni` : "Soglia fissa, uguale per tutti i brani");
+    if (heavyClip) {
+      tips.push("Clipping pesante: abbassa il bus master di almeno 1 dB e usa un limitatore di sicurezza prima dell'esportazione.");
+    } else if (a.clipCount) {
+      tips.push("Clipping minore: di solito si può ignorare. Se vuoi eliminarlo, abbassa il bus master di circa 0,5 dB.");
     }
 
     if (masterPath) {
@@ -732,8 +739,8 @@ showView(viewFor(location.hash.slice(1)));
         `Riferimento streaming: ${fmt(STREAMING_TARGET_LUFS, 0)} LUFS`);
       if (st === "warn" && Number.isFinite(a.lufs)) {
         tips.push(diff > 0
-          ? `Il volume è alto rispetto al riferimento: riduci il limitatore finale di circa ${fmt(diff)} dB, o meno compressione.`
-          : `Il volume è basso rispetto al riferimento: il master può alzarlo di circa ${fmt(-diff)} dB, senza superare il picco vero.`);
+          ? `Il volume è alto rispetto al riferimento: riduci il limitatore finale ${amountTxt(diff)}, o meno compressione.`
+          : `Il volume è basso rispetto al riferimento: il master può alzarlo ${amountTxt(-diff)}, senza superare il picco vero.`);
       }
     } else {
       add("Loudness integrato", Number.isFinite(a.lufs) ? `${fmt(a.lufs)} LUFS` : "—", "info",
@@ -759,8 +766,9 @@ showView(viewFor(location.hash.slice(1)));
     }
 
     a.bands.forEach((b) => {
-      if (b.status === "alte") tips.push(`Banda ${b.label} (${b.range}) troppo alta: abbassala di circa ${fmt(Math.round(b.dev))} dB con un EQ.`);
-      if (b.status === "basse") tips.push(`Banda ${b.label} (${b.range}) troppo bassa: alzala di circa ${fmt(Math.round(-b.dev))} dB con un EQ.`);
+      // Si corregge solo la parte oltre la fascia "ok" (±3 dB), non fino a zero.
+      if (b.status === "alte") tips.push(`Banda ${b.label} (${b.range}) troppo alta: abbassala ${amountTxt(b.dev - 3)} con un EQ.`);
+      if (b.status === "basse") tips.push(`Banda ${b.label} (${b.range}) troppo bassa: alzala ${amountTxt(-b.dev - 3)} con un EQ.`);
     });
 
     if (a.clipPct > HEAVY_CLIP_PCT) {
